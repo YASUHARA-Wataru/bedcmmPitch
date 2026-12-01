@@ -1,6 +1,6 @@
 [project]
 name = "bedcmmPitch"
-version = "0.2.4"
+version = "0.2.5"
 description = "Pitch detection using periodicity analysis"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -37,3 +37,13 @@ dev = [
 Homepage = "https://github.com/YASUHARA-Wataru/bedcmmPitch"
 Repository = "https://github.com/YASUHARA-Wataru/bedcmmPitch"
 Issues = "https://github.com/YASUHARA-Wataru/bedcmmPitch/issues"
+
+[dependency-groups]
+dev = [
+    "setuptools",
+    "wheel",
+    "Cython",
+    "numpy",
+    "pytest",
+    "pandas"
+]

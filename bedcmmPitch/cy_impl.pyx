@@ -17,7 +17,8 @@ ctypedef cnp.int32_t DTYPE_i_t
 ctypedef cnp.intp_t DTYPE_ip_t
 
 # Cレベルの関数を利用するために math をインポート
-from libc.math cimport fmin,log,INFINITY,fabs,exp,pow,log2
+from libc.math cimport log,INFINITY,fabs,exp,pow,log2
+from libc.math cimport isnan
 
 cdef double EPS = 1e-300
 
@@ -81,6 +82,10 @@ cdef (double,double) _centroid_peak(double[:] y, Py_ssize_t i, int half_window=1
     x = sw / s
     return x - (<double>i),y[i]
 
+cdef inline double my_min(double a, double b) noexcept nogil:
+    if isnan(a):
+        return a
+    return a if a < b else b
 
 cdef cnp.ndarray[DTYPE_d_t, ndim=1] _periodicity_1d_core_cy(double[:] data, Py_ssize_t[:] periods):
     """
@@ -104,8 +109,8 @@ cdef cnp.ndarray[DTYPE_d_t, ndim=1] _periodicity_1d_core_cy(double[:] data, Py_s
         # 内側のループを純粋なCで回す
         # スライシングを使わず、インデックス i と i+lag を直接比較
         for i in range(count):
-            # libc.math.fmin を使うことで Python の min() 呼び出しを回避
-            temp_sum += fmin(data[i], data[i + lag])
+            # my_minを使用する事によりlibc.math.fminより高速化
+            temp_sum += my_min(data[i], data[i + lag])
                 
         if count > 0:
             result[p_idx] = <double> temp_sum / count

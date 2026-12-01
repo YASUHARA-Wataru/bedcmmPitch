@@ -31,3 +31,4 @@ dist/
 .pytest_cache/
 
 # 例外
+bedcmmPitch/dev

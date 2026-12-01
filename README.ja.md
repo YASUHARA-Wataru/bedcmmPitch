@@ -165,9 +165,9 @@ preprocessing mode 'positive+negative'(default)(Accurate:Robust to noise and out
 ```
 === Benchmark Result ===
  audio_sec  proc_sec  real_time_factor
-        10   10.9753            1.0975
-        20   23.1892            1.1595
-        30   31.2636            1.0421
+        10    4.6033            0.4603
+        20    9.8146            0.4907
+        30   20.4447            0.6815
 ```
 
 preprocessing mode 'positive' (Fast:Reduced computation, slightly less robust)
