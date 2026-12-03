@@ -150,6 +150,8 @@ Cython is only required when building from source.
 - `beta(10)`          : float(Viterbi control parameter)
 - `sigma(0.1)`        : float(pitch conversion parameter)
 - `interpolator_mode('parabolic')`: str(peak index interpolator mode('parabolic','centroid','gaussian', 'no'))
+- `score_mode(lag0)`  : str(score normalizetion mode ('lagwise','lagwise_left','lagwise_right','lag0'))
+
 **Output:**
 - Pitch data:1D array data(pitch data)
 - score data:1D array data(bedcmm score)
@@ -167,6 +169,7 @@ Cython is only required when building from source.
 - `fmax(None)` : float(calculation max freq)
 - `pp_mode ('positive')` : str (preprocessing mode)
 - `pp_threshold (0)` : float (used in `'threshold_diff'` mode)
+- `normalize_method` : str(score normalizetion mode ('lagwise','lagwise_left','lagwise_right','lag0'))
 
 **Output:**
 - bedcmm data: 2D array (time, period)

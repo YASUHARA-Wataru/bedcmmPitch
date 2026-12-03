@@ -102,6 +102,7 @@ https://github.com/YASUHARA-Wataru/bedcmm
         - pitch_detect_thre(0.85): float(bedcmm result peak detect threshold(using in 'score','static','peak'))
         - interpolator_mode('parabolic'): str(peak index interpolator mode('parabolic','centroid','gaussian', 'no'))
         - score_mode('lag0'): str(score normalizetion mode ('lagwise','lagwise_left','lagwise_right','lag0'))
+
     - output
         - Pitch data:1D array data(pitch data)
         - score data:1D array data(bedcmm score)
@@ -119,6 +120,8 @@ https://github.com/YASUHARA-Wataru/bedcmm
         - alpha(0.7)        : float(bayesain tracking parameter)
         - sigma(0.1)        : float(pitch conversion parameter)
         - interpolator_mode('parabolic'): str(peak index interpolator mode('parabolic','centroid','gaussian', 'no'))
+        - score_mode('lag0'): str(score normalizetion mode ('lagwise','lagwise_left','lagwise_right','lag0'))
+
     - output
         - Pitch data:1D array data(pitch data)
         - score data:1D array data(bedcmm score)
@@ -137,6 +140,8 @@ https://github.com/YASUHARA-Wataru/bedcmm
         - beta(10)          : float(Viterbi control parameter)
         - sigma(0.1)        : float(pitch conversion parameter)
         - interpolator_mode('parabolic'): str(peak index interpolator mode('parabolic','centroid','gaussian', 'no'))
+        - score_mode('lag0'): str(score normalizetion mode ('lagwise','lagwise_left','lagwise_right','lag0'))
+
     - output
         - Pitch data:1D array data(pitch data)
         - score data:1D array data(bedcmm score)
@@ -152,6 +157,8 @@ https://github.com/YASUHARA-Wataru/bedcmm
         - fmax(None)         : float(calculation max freq)
         - pp_mode('positive'): str(perprocessing mode('positive','negative','positive+negative','threshold_diff'))
         - pp_threshold(0)   : float(perprocessing threshold(using in 'threshold_diff mode'))
+        - normalize_method(lag0)  : str(score normalizetion mode ('lagwise','lagwise_left','lagwise_right','lag0'))
+
     - output
         - bedcmm data:2D array data(time,period)
         - norm data:1D array data(time,period)
