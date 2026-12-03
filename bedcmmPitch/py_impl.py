@@ -125,6 +125,21 @@ def _calc_peak_max_value(bedcmm_result):
     max_value = np.max(bedcmm_result[plus_peaks])
     return max_value
 
+def _calc_norm(data,lag,mode):
+
+    if mode == 'lagwise':
+        norm = 0.5*(np.mean(data[:-lag])+np.mean(data[lag:]))
+    elif mode == 'lagwise_left':
+        norm = np.mean(data[:-lag])
+    elif mode == 'lagwise_right':
+        norm = np.mean(data[lag:])
+    elif mode == 'lag0':
+        norm = np.mean(data)
+    else:
+        raise Exception('score mode couldonly set lagwise,lagwise_left,lagwaise_right,lag0...')
+
+    return norm
+
 def calc_Pitch_core(data,
                     fs,
                     window_size,
@@ -134,7 +149,8 @@ def calc_Pitch_core(data,
                     bedcmm_smooth,
                     pitch_detect_mode,
                     pitch_detect_thre,
-                    interpolator_mode):
+                    interpolator_mode,
+                    score_mode):
     
     Pitch = []
     for i in range(window_size, len(data),hop_size):
@@ -190,7 +206,11 @@ def calc_Pitch_core(data,
                 peak_idx = search_sample[max_idx_int]+delta
 
                 peak_idx = peak_idx + ((bedcmm_smooth-1)/2)
-                peak_score = peak_value/mean_data
+                norm = _calc_norm(calc_data,search_sample[max_idx_int],score_mode)
+                if norm < EPS:
+                    peak_score = np.nan
+                else:
+                    peak_score = peak_value/norm
             else:
                 peak_idx = np.nan
                 peak_score = np.nan
@@ -216,7 +236,8 @@ def calc_Pitch_negaposi_core(data_posi,data_nega,
                              bedcmm_smooth,
                              pitch_detect_mode,
                              pitch_detect_thre,
-                             interpolator_mode):
+                             interpolator_mode,
+                             score_mode):
 
     Pitch = []
     for i in range(window_size, len(data_posi),hop_size):
@@ -273,7 +294,11 @@ def calc_Pitch_negaposi_core(data_posi,data_nega,
                 peak_idx = search_sample[max_idx_int]+delta
 
                 peak_idx = peak_idx + ((bedcmm_smooth-1)/2)
-                peak_score = peak_value/mean_data
+                norm = _calc_norm(calc_data_nega,search_sample[max_idx_int],score_mode) + _calc_norm(calc_data_posi,search_sample[max_idx_int],score_mode)
+                if norm < EPS:
+                    peak_score = np.nan
+                else:
+                    peak_score = peak_value/norm
             else:
                 peak_idx = np.nan
                 peak_score =np.nan
@@ -302,7 +327,8 @@ def calc_Pitch(data,
                bedcmm_smooth=3,
                pitch_detect_mode='peak',
                pitch_detect_thre=0.85,
-               interpolator_mode='parabolic'):
+               interpolator_mode='parabolic',
+               score_mode='lag0'):
     
     data = data.copy()
     data = np.ascontiguousarray(data, dtype=np.float64)
@@ -312,15 +338,12 @@ def calc_Pitch(data,
 
     # データ前処理
     if pp_mode == 'positive':
-        data[data < 0] = 0
+        data = np.maximum(data,0)
     elif pp_mode == 'negative':
-        data[data > 0] = 0
-        data[data < 0] = -data[data < 0]
+        data = np.maximum(-data,0)
     elif pp_mode == 'positive+negative':
-        data_pos = np.zeros_like(data)
-        data_neg = np.zeros_like(data)
-        data_pos[data > 0] = data[data > 0]
-        data_neg[data < 0] = -data[data < 0]
+        data_pos = np.maximum(data,0)
+        data_neg = np.maximum(-data,0)
     elif pp_mode == 'threshold_diff':
         data = data - pp_threshold
     else:
@@ -358,7 +381,8 @@ def calc_Pitch(data,
                                                 bedcmm_smooth,
                                                 pitch_detect_mode,
                                                 pitch_detect_thre,
-                                                interpolator_mode)
+                                                interpolator_mode,
+                                                score_mode)
         else:
             Pitch = calc_Pitch_negaposi_core(data_pos,data_neg,
                                             fs,
@@ -369,7 +393,8 @@ def calc_Pitch(data,
                                             bedcmm_smooth,
                                             pitch_detect_mode,
                                             pitch_detect_thre,
-                                            interpolator_mode)
+                                            interpolator_mode,
+                                            score_mode)
     else:
         if implementation == 'Cython':
             Pitch = calc_Pitch_core_cy(data,
@@ -381,7 +406,8 @@ def calc_Pitch(data,
                                        bedcmm_smooth,
                                        pitch_detect_mode,
                                        pitch_detect_thre,
-                                       interpolator_mode)
+                                       interpolator_mode,
+                                       score_mode)
         else:
             Pitch = calc_Pitch_core(data,
                                     fs,
@@ -392,7 +418,8 @@ def calc_Pitch(data,
                                     bedcmm_smooth,
                                     pitch_detect_mode,
                                     pitch_detect_thre,
-                                    interpolator_mode)
+                                    interpolator_mode,
+                                    score_mode)
 
     Pitch = np.array(Pitch)
     if Pitch.size == 0:
@@ -410,22 +437,20 @@ def calc_bedcmm(data,
                 fmax=None,
                 fmin=None,
                 pp_mode='positive+negative',
-                pp_threshold=0):
+                pp_threshold=0,
+                normalize_method='lag0'):
 
     data = data.copy()
     data = np.ascontiguousarray(data, dtype=np.float64)
 
     # データ前処理
     if pp_mode == 'positive':
-        data[data < 0] = 0
+        data = np.maximum(data,0)
     elif pp_mode == 'negative':
-        data[data > 0] = 0
-        data[data < 0] = -data[data < 0]
+        data = np.maximum(-data,0)
     elif pp_mode == 'positive+negative':
-        data_pos = np.zeros_like(data)
-        data_neg = np.zeros_like(data)
-        data_pos[data > 0] = data[data > 0]
-        data_neg[data < 0] = -data[data < 0]
+        data_pos = np.maximum(data,0)
+        data_neg = np.maximum(-data,0)
     elif pp_mode == 'threshold_diff':
         data = data - pp_threshold
     else:
@@ -457,7 +482,8 @@ def calc_bedcmm(data,
                                                          data_neg,
                                                          window_size,
                                                          hop_size,
-                                                         search_sample)
+                                                         search_sample,
+                                                         normalize_method)
 
             bedcmm_result = result[0]
             mean_data = result[1]
@@ -466,34 +492,39 @@ def calc_bedcmm(data,
                                                       data_neg,
                                                       window_size,
                                                       hop_size,
-                                                      search_sample)
+                                                      search_sample,
+                                                      normalize_method)
     else:
         if implementation == 'Cython':
             result = calc_bedcmm_core_cy(data,
                                                 window_size,
                                                 hop_size,
-                                                search_sample)
+                                                search_sample,
+                                                normalize_method)
             bedcmm_result = result[0]
             mean_data = result[1]
         else:
             bedcmm_result,mean_data = calc_bedcmm_core(data,
                                              window_size,
                                              hop_size,
-                                             search_sample)
+                                             search_sample,
+                                             normalize_method)
     return bedcmm_result,mean_data
 
 
 def calc_bedcmm_core(data,
                      window_size,
                      hop_size,
-                     search_sample):
+                     search_sample,
+                     normalize_method):
  
     bedcmm_result_list = []
     mean_data_list = []
     for i in range(window_size, len(data),hop_size):
         calc_data = data[i-window_size:i]
         bedcmm_result_list.append(_periodicity(calc_data,search_sample))
-        mean_data_list.append(np.mean(calc_data))
+        norm_data = [_calc_norm(calc_data,i,normalize_method) for i in search_sample]
+        mean_data_list.append(norm_data)
 
     bedcmm_result = np.array(bedcmm_result_list)
     mean_data = np.array(mean_data_list)
@@ -504,7 +535,8 @@ def calc_bedcmm_negaposi_core(data_pos,
                               data_neg,
                               window_size,
                               hop_size,
-                              search_sample):
+                              search_sample,
+                              normalize_method):
  
     bedcmm_result_list = []
     mean_data_list = []
@@ -512,7 +544,9 @@ def calc_bedcmm_negaposi_core(data_pos,
         calc_data_posi = data_pos[i-window_size:i]
         calc_data_nega = data_neg[i-window_size:i]
         bedcmm_result_list.append(_periodicity(calc_data_posi,search_sample) + _periodicity(calc_data_nega,search_sample))
-        mean_data_list.append(np.mean(calc_data_posi)+np.mean(calc_data_nega))
+        norm_data = [_calc_norm(calc_data_posi,i,normalize_method)+_calc_norm(calc_data_nega,i,normalize_method) 
+                     for i in search_sample]
+        mean_data_list.append(norm_data)
 
     bedcmm_result = np.array(bedcmm_result_list)
     mean_data = np.array(mean_data_list)
@@ -559,7 +593,8 @@ def calc_Pitch_bayes_negaposi_core(data_posi,data_nega,
                                    pp_mode,
                                    alpha,
                                    sigma,
-                                   interpolator_mode):
+                                   interpolator_mode,
+                                   score_mode='lagwise'):
 
     Pitch = []
     # 遷移行列の取得
@@ -576,7 +611,6 @@ def calc_Pitch_bayes_negaposi_core(data_posi,data_nega,
         calc_data_posi = data_posi[i-window_size:i]
         calc_data_nega = data_nega[i-window_size:i]
         bedcmm_result = _periodicity(calc_data_posi,search_sample) + _periodicity(calc_data_nega,search_sample)
-        mean_data = np.mean(calc_data_posi)+np.mean(calc_data_nega)
 
         priod_diff = np.diff(bedcmm_result)
         up_inds = np.where(priod_diff > 0 )[0]
@@ -624,7 +658,11 @@ def calc_Pitch_bayes_negaposi_core(data_posi,data_nega,
 
                 peak_idx = search_sample[max_idx_int]+delta
 
-                peak_score = peak_value/mean_data
+                norm = _calc_norm(calc_data_posi,search_sample[max_idx_int],score_mode)+_calc_norm(calc_data_nega,search_sample[max_idx_int],score_mode)
+                if norm < EPS:
+                    peak_score = np.nan
+                else:
+                    peak_score = peak_value/norm
                 peak_posister = posterior[max_idx_int]
             else:
                 peak_idx = np.nan
@@ -653,7 +691,8 @@ def calc_Pitch_bayes_core(data,
                           pp_mode,
                           alpha,
                           sigma,
-                          interpolator_mode):
+                          interpolator_mode,
+                          score_mode):
 
     Pitch = []
     # 遷移行列の取得
@@ -669,7 +708,6 @@ def calc_Pitch_bayes_core(data,
     for i in range(window_size, len(data),hop_size):
         calc_data = data[i-window_size:i]
         bedcmm_result = _periodicity(calc_data,search_sample)
-        mean_data = np.mean(calc_data)
 
         priod_diff = np.diff(bedcmm_result)
         up_inds = np.where(priod_diff > 0 )[0]
@@ -716,8 +754,11 @@ def calc_Pitch_bayes_core(data,
                     delta = 0.5
 
                 peak_idx = search_sample[max_idx_int]+delta
-
-                peak_score = peak_value/mean_data
+                norm = _calc_norm(calc_data,search_sample[max_idx_int],score_mode)
+                if norm < EPS:
+                    peak_score = np.nan
+                else:
+                    peak_score = peak_value/norm
                 peak_posister = posterior[max_idx_int]
             else:
                 peak_idx = np.nan
@@ -748,7 +789,8 @@ def calc_Pitch_with_bayes(data,
                           pp_threshold=0,
                           alpha = 0.7,
                           sigma = 0.1,
-                          interpolator_mode='parabolic'):
+                          interpolator_mode='parabolic',
+                          score_mode='lag0'):
     
     data = data.copy()
     data = np.ascontiguousarray(data, dtype=np.float64)
@@ -758,15 +800,12 @@ def calc_Pitch_with_bayes(data,
 
     # データ前処理
     if pp_mode == 'positive':
-        data[data < 0] = 0
+        data = np.maximum(data,0)
     elif pp_mode == 'negative':
-        data[data > 0] = 0
-        data[data < 0] = -data[data < 0]
+        data = np.maximum(-data,0)
     elif pp_mode == 'positive+negative':
-        data_pos = np.zeros_like(data)
-        data_neg = np.zeros_like(data)
-        data_pos[data > 0] = data[data > 0]
-        data_neg[data < 0] = -data[data < 0]
+        data_pos = np.maximum(data,0)
+        data_neg = np.maximum(-data,0)
     elif pp_mode == 'threshold_diff':
         data = data - pp_threshold
     else:
@@ -802,7 +841,8 @@ def calc_Pitch_with_bayes(data,
                                                       pp_mode,
                                                       alpha,
                                                       sigma,
-                                                      interpolator_mode)
+                                                      interpolator_mode,
+                                                      score_mode)
         else:
             Pitch = calc_Pitch_bayes_negaposi_core(data_pos,data_neg,
                                                    fs,
@@ -812,7 +852,8 @@ def calc_Pitch_with_bayes(data,
                                                    pp_mode,
                                                    alpha,
                                                    sigma,
-                                                   interpolator_mode)
+                                                   interpolator_mode,
+                                                   score_mode)
     else:
         if implementation == 'Cython':
             Pitch = calc_Pitch_bayes_core_cy(data,
@@ -823,7 +864,8 @@ def calc_Pitch_with_bayes(data,
                                              pp_mode,
                                              alpha,
                                              sigma,
-                                             interpolator_mode)
+                                             interpolator_mode,
+                                             score_mode)
         else:
             Pitch = calc_Pitch_bayes_core(data,
                                           fs,
@@ -833,7 +875,8 @@ def calc_Pitch_with_bayes(data,
                                           pp_mode,
                                           alpha,
                                           sigma,
-                                          interpolator_mode)
+                                          interpolator_mode,
+                                          score_mode)
 
     Pitch = np.array(Pitch)
     if Pitch.size == 0:
@@ -914,7 +957,8 @@ def calc_Pitch_viterbi_negaposi_core(data_posi,data_nega,
                                      pp_mode,
                                      beta,
                                      sigma,
-                                     interpolator_mode):
+                                     interpolator_mode,
+                                     score_mode):
 
     # 遷移行列の取得
     A = create_transition_matrix(
@@ -926,15 +970,12 @@ def calc_Pitch_viterbi_negaposi_core(data_posi,data_nega,
     log_A = np.log(A + 1e-300)
     likelihood_list = []
     bedcmm_result_list = []
-    mean_data_list = []
 
     for i in range(window_size, len(data_posi),hop_size):
         calc_data_posi = data_posi[i-window_size:i]
         calc_data_nega = data_nega[i-window_size:i]
         bedcmm_result = _periodicity(calc_data_posi,search_sample) + _periodicity(calc_data_nega,search_sample)
         bedcmm_result_list.append(bedcmm_result)
-        mean_data = np.mean(calc_data_posi)+np.mean(calc_data_nega)
-        mean_data_list.append(mean_data)
 
         priod_diff = np.diff(bedcmm_result)
         up_inds = np.where(priod_diff > 0 )[0]
@@ -978,7 +1019,13 @@ def calc_Pitch_viterbi_negaposi_core(data_posi,data_nega,
                     delta = 0.5
 
                 peak_idx = search_sample[max_idx_int]+delta
-                peak_score = peak_value/mean_data_list[frame_num]
+                raw_data_posi = data_posi[frame_num*hop_size:frame_num*hop_size+window_size]
+                raw_data_nega = data_nega[frame_num*hop_size:frame_num*hop_size+window_size]
+                norm = _calc_norm(raw_data_posi,search_sample[max_idx_int],score_mode)+_calc_norm(raw_data_nega,search_sample[max_idx_int],score_mode)
+                if norm < EPS:
+                    peak_score = np.nan
+                else:
+                    peak_score = peak_value/norm
                 peak_likelihood= likelihood_list[frame_num][max_idx_int]
             else:
                 peak_idx = np.nan
@@ -1007,7 +1054,8 @@ def calc_Pitch_viterbi_core(data,
                             pp_mode,
                             beta,
                             sigma,
-                            interpolator_mode):
+                            interpolator_mode,
+                            score_mode):
 
     # 遷移行列の取得
     A = create_transition_matrix(
@@ -1019,14 +1067,12 @@ def calc_Pitch_viterbi_core(data,
     log_A = np.log(A + 1e-300)
     likelihood_list = []
     bedcmm_result_list = []
-    mean_data_list = []
 
     for i in range(window_size, len(data),hop_size):
         calc_data = data[i-window_size:i]
         bedcmm_result = _periodicity(calc_data,search_sample)
         bedcmm_result_list.append(bedcmm_result)
         mean_data = np.mean(calc_data)
-        mean_data_list.append(mean_data)
 
         priod_diff = np.diff(bedcmm_result)
         up_inds = np.where(priod_diff > 0 )[0]
@@ -1070,8 +1116,12 @@ def calc_Pitch_viterbi_core(data,
                     delta = 0.5
 
                 peak_idx = search_sample[max_idx_int]+delta
-
-                peak_score = peak_value/mean_data_list[frame_num]
+                raw_data = data[frame_num*hop_size:frame_num*hop_size+window_size]
+                norm = _calc_norm(raw_data,search_sample[max_idx_int],score_mode)
+                if norm < EPS:
+                    peak_score = np.nan
+                else:
+                    peak_score = peak_value/norm
                 peak_likelihood= likelihood_list[frame_num][max_idx_int]
             else:
                 peak_idx = np.nan
@@ -1103,7 +1153,8 @@ def calc_Pitch_with_viterbi(data,
                             pp_threshold=0,
                             beta = 10,
                             sigma = 0.1,
-                            interpolator_mode='parabolic'):
+                            interpolator_mode='parabolic',
+                            score_mode='lagwise'):
     
     data = data.copy()
     data = np.ascontiguousarray(data, dtype=np.float64)
@@ -1113,15 +1164,12 @@ def calc_Pitch_with_viterbi(data,
 
     # データ前処理
     if pp_mode == 'positive':
-        data[data < 0] = 0
+        data = np.maximum(data,0)
     elif pp_mode == 'negative':
-        data[data > 0] = 0
-        data[data < 0] = -data[data < 0]
+        data = np.maximum(-data,0)
     elif pp_mode == 'positive+negative':
-        data_pos = np.zeros_like(data)
-        data_neg = np.zeros_like(data)
-        data_pos[data > 0] = data[data > 0]
-        data_neg[data < 0] = -data[data < 0]
+        data_pos = np.maximum(data,0)
+        data_neg = np.maximum(-data,0)
     elif pp_mode == 'threshold_diff':
         data = data - pp_threshold
     else:
@@ -1156,7 +1204,8 @@ def calc_Pitch_with_viterbi(data,
                                                       pp_mode,
                                                       beta,
                                                       sigma,
-                                                      interpolator_mode)
+                                                      interpolator_mode,
+                                                      score_mode)
         else:
             Pitch = calc_Pitch_viterbi_negaposi_core(data_pos,data_neg,
                                                    fs,
@@ -1166,7 +1215,8 @@ def calc_Pitch_with_viterbi(data,
                                                    pp_mode,
                                                    beta,
                                                    sigma,
-                                                   interpolator_mode)
+                                                   interpolator_mode,
+                                                   score_mode)
     else:
         if implementation == 'Cython':
             Pitch = calc_Pitch_viterbi_core_cy(data,
@@ -1177,7 +1227,8 @@ def calc_Pitch_with_viterbi(data,
                                              pp_mode,
                                              beta,
                                              sigma,
-                                             interpolator_mode)
+                                             interpolator_mode,
+                                             score_mode)
         else:
             Pitch = calc_Pitch_viterbi_core(data,
                                           fs,
@@ -1187,7 +1238,8 @@ def calc_Pitch_with_viterbi(data,
                                           pp_mode,
                                           beta,
                                           sigma,
-                                          interpolator_mode)
+                                          interpolator_mode,
+                                          score_mode)
 
     Pitch = np.array(Pitch)
     

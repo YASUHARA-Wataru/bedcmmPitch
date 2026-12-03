@@ -8,8 +8,8 @@ def pitch_detect(signal, sr):
     """
     ここを自分のピッチ検出関数に置き換えてください
     """
-    #pitch,score = bedcmmPitch.calc_Pitch(signal,fs=sr,pp_mode='positive+negative')
-    pitch,score = bedcmmPitch.calc_Pitch(signal,fs=sr,pp_mode='positive')
+    pitch,score = bedcmmPitch.calc_Pitch(signal,fs=sr,pp_mode='positive+negative')
+    #pitch,score = bedcmmPitch.calc_Pitch(signal,fs=sr,pp_mode='positive')
 
     return pitch
 

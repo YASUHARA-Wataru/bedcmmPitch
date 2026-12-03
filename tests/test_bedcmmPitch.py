@@ -196,10 +196,10 @@ def test_calc_bedcmm_runs():
     """
     x = generate_sine()
 
-    result, mean_data = calc_bedcmm(x)
+    result, score_data = calc_bedcmm(x)
 
     assert result is not None
-    assert mean_data is not None
+    assert score_data is not None
 
 
 def test_calc_bedcmm_shape():
@@ -208,11 +208,12 @@ def test_calc_bedcmm_shape():
     """
     x = generate_sine()
 
-    result, mean_data = calc_bedcmm(x)
+    result, score_data = calc_bedcmm(x)
 
     assert result.ndim == 2
-    assert mean_data.ndim == 1
-    assert result.shape[0] == mean_data.shape[0]
+    assert score_data.ndim == 2
+    assert result.shape[0] == score_data.shape[0]
+    assert result.shape[1] == score_data.shape[1]
 
 
 def test_invalid_dimension():
@@ -686,3 +687,65 @@ def test_invalid_fmin():
         )
 
 
+@pytest.mark.parametrize(
+    "score_mode",
+    [
+        "lagwise",
+        "lagwise_left",
+        "lagwise_right",
+        "lag0",
+    ]
+)
+def test_pitch_detect_score_modes(score_mode):
+
+    x = generate_sine()
+
+    pitch, score = calc_Pitch(
+        x,
+        score_mode=score_mode
+    )
+
+    assert pitch is not None
+    assert score is not None
+
+@pytest.mark.parametrize(
+    "score_mode",
+    [
+        "lagwise",
+        "lagwise_left",
+        "lagwise_right",
+        "lag0",
+    ]
+)
+def test_pitch_detect_bayes_score_modes(score_mode):
+
+    x = generate_sine()
+
+    pitch, score, prob = calc_Pitch_with_bayes(
+        x,
+        score_mode=score_mode
+    )
+
+    assert pitch is not None
+    assert score is not None
+
+@pytest.mark.parametrize(
+    "score_mode",
+    [
+        "lagwise",
+        "lagwise_left",
+        "lagwise_right",
+        "lag0",
+    ]
+)
+def test_pitch_detect_viterbi_score_modes(score_mode):
+
+    x = generate_sine()
+
+    pitch, score, prob = calc_Pitch_with_viterbi(
+        x,
+        score_mode=score_mode
+    )
+
+    assert pitch is not None
+    assert score is not None

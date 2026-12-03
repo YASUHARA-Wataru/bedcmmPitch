@@ -130,6 +130,46 @@ cdef double _mean(double[:] data):
 
     return mean
 
+cdef double _lag_mean_right(double[:] data,Py_ssize_t lag):
+    cdef double mean,sum
+    cdef Py_ssize_t i
+
+    sum = 0
+    for i in range(lag,len(data)):
+        sum+= data[i]    
+    mean = sum/(len(data)-lag)
+    return mean
+
+cdef double _lag_mean_left(double[:] data,Py_ssize_t lag):
+
+    cdef double mean,sum
+    cdef Py_ssize_t i
+
+    sum = 0
+    for i in range(len(data)-lag):
+        sum+= data[i]    
+    mean = sum/(len(data)-lag)
+
+    return mean
+
+cdef double _calc_norm(double[:] data,Py_ssize_t lag,str mode):
+
+    cdef double norm
+
+    if mode == 'lagwise':
+        norm = 0.5*(_lag_mean_left(data,lag)+_lag_mean_right(data,lag))
+    elif mode == 'lagwise_left':
+        norm = _lag_mean_left(data,lag)
+    elif mode == 'lagwise_right':
+        norm = _lag_mean_right(data,lag)
+    elif mode == 'lag0':
+        norm = _mean(data)
+    else:
+        raise Exception('score mode couldonly set lagwise,lagwise_left,lagwaise_right,lag0...')
+
+    return norm
+
+
 cdef double _min(double[:] data):
     cdef double mean,sum
     cdef Py_ssize_t i
@@ -267,12 +307,13 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_core_cy(double[:] data,
                                                        DTYPE_i_t bedcmm_smooth,
                                                        str pitch_detect_mode,
                                                        DTYPE_d_t pitch_detect_thre,
-                                                       str interpolator_mode):
+                                                       str interpolator_mode,
+                                                       str score_mode):
     cdef list Pitch = []
     cdef int i,j
     cdef double smooth_temp
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] smooth_temp_array = np.zeros(len(search_sample)-bedcmm_smooth+1)
-    cdef double threshold,delta_x,ip_x,min,peak_value,mean_data,score
+    cdef double threshold,delta_x,ip_x,min,peak_value,mean_data,score,norm
     cdef Py_ssize_t max_idx_int
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] bedcmm_result = np.zeros(len(search_sample))
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] calc_data = np.zeros(window_size)
@@ -340,7 +381,11 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_core_cy(double[:] data,
                 delta_x = 0.5
 
             ip_x = <double> search_sample[max_idx_int] + delta_x + ((bedcmm_smooth-1)/2)
-            score = peak_value/mean_data
+            norm = _calc_norm(calc_data,search_sample[max_idx_int],score_mode)
+            if norm < EPS:
+                score = np.nan
+            else:
+                score = peak_value/norm
         else:
             ip_x = np.nan
             score = np.nan
@@ -362,12 +407,13 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_negaposi_core_cy(double[:] data_
                                                                 DTYPE_i_t bedcmm_smooth,
                                                                 str pitch_detect_mode,
                                                                 DTYPE_d_t pitch_detect_thre,
-                                                                str interpolator_mode):
+                                                                str interpolator_mode,
+                                                                str score_mode):
     cdef list Pitch = []
     cdef int i,j
     cdef double smooth_temp
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] smooth_temp_array = np.zeros(len(search_sample)-bedcmm_smooth+1)
-    cdef double threshold,delta_x,ip_x,peak_value,mean_data,score
+    cdef double threshold,delta_x,ip_x,peak_value,mean_data,score,norm
     cdef Py_ssize_t max_idx_int
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] bedcmm_result = np.zeros(len(search_sample))
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] calc_data_posi = np.zeros(window_size)
@@ -438,7 +484,11 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_negaposi_core_cy(double[:] data_
                 delta_x = 0.5
 
             ip_x = <double> search_sample[max_idx_int] + delta_x + ((bedcmm_smooth-1)/2)
-            score = peak_value/mean_data
+            norm = _calc_norm(calc_data_posi,search_sample[max_idx_int],score_mode)+_calc_norm(calc_data_nega,search_sample[max_idx_int],score_mode)
+            if norm < EPS:
+                score = np.nan
+            else:
+                score = peak_value/norm
         else:
             ip_x = np.nan
             score = np.nan
@@ -453,48 +503,56 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_negaposi_core_cy(double[:] data_
 cpdef calc_bedcmm_core_cy(double[:] data,
                           DTYPE_i_t window_size,
                           DTYPE_i_t hop_size,
-                          Py_ssize_t[:] search_sample):
+                          Py_ssize_t[:] search_sample,
+                          str normalize_method):
  
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] calc_data = np.zeros(window_size)
-    cdef list bedcmm_result_list,mean_data_list
-
+    cdef list bedcmm_result_list,norm_data_list,a_norm_list
+    cdef Py_ssize_t i,j
     bedcmm_result_list = []
-    mean_data_list =[]
+    norm_data_list =[]
 
     for i in range(window_size, len(data),hop_size):
         calc_data = np.asarray(data[i-window_size:i])
         bedcmm_result_list.append(_periodicity_1d_core_cy(calc_data,search_sample))
-        mean_data_list.append(_mean(calc_data))
+        a_norm_list = []
+        for j in search_sample:
+            a_norm_list.append(_calc_norm(calc_data,j,normalize_method))
+        norm_data_list.append(a_norm_list)
 
-    bedcmm_result = np.array(bedcmm_result_list)
-    mean_data = np.array(mean_data_list)
+    bedcmm_result = np.asarray(bedcmm_result_list)
+    norm_data = np.asarray(norm_data_list)
 
-    return bedcmm_result,mean_data
+    return bedcmm_result,norm_data
 
 cpdef calc_bedcmm_negaposi_core_cy(double[:] data_posi,
                                    double[:] data_nega,
                                    DTYPE_i_t window_size,
                                    DTYPE_i_t hop_size,
-                                   Py_ssize_t[:] search_sample):
+                                   Py_ssize_t[:] search_sample,
+                                   str normalize_method):
 
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] calc_data_posi = np.zeros(window_size)
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] calc_data_nega = np.zeros(window_size)
-    cdef list bedcmm_result_list
-    cdef list mean_data_list
+    cdef list bedcmm_result_list,norm_data_list,a_norm_list
+    cdef Py_ssize_t i,j
 
     bedcmm_result_list = []
-    mean_data_list = []
+    norm_data_list =[]
 
     for i in range(window_size, len(data_posi),hop_size):
         calc_data_posi = np.asarray(data_posi[i-window_size:i])
         calc_data_nega = np.asarray(data_nega[i-window_size:i])
+        a_norm_list = []
+        for j in search_sample:
+            a_norm_list.append(_calc_norm(calc_data_posi,j,normalize_method)+_calc_norm(calc_data_nega,j,normalize_method))
+        norm_data_list.append(a_norm_list)
         bedcmm_result_list.append(_periodicity_1d_core_cy(calc_data_posi,search_sample) + _periodicity_1d_core_cy(calc_data_nega,search_sample))
-        mean_data_list.append(_mean(calc_data_posi)+_mean(calc_data_nega))
 
-    bedcmm_result = np.array(bedcmm_result_list)
-    mean_data = np.array(mean_data_list)
+    bedcmm_result = np.asarray(bedcmm_result_list)
+    norm_data = np.asarray(norm_data_list)
 
-    return bedcmm_result,mean_data
+    return bedcmm_result,norm_data
 
 cpdef cnp.ndarray[DTYPE_d_t, ndim=1] _prev_first_up_zero(double[:] data):
 
@@ -597,10 +655,11 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_bayes_negaposi_core_cy(double[:]
                                                                        str pp_mode,
                                                                        DTYPE_d_t alpha,
                                                                        DTYPE_d_t sigma,
-                                                                       str interpolator_mode):
+                                                                       str interpolator_mode,
+                                                                       str score_mode):
     cdef list Pitch = []
     cdef int i,j
-    cdef double delta_x,ip_x,peak_value,mean_data,score,probability
+    cdef double delta_x,ip_x,peak_value,mean_data,score,probability,norm
     cdef Py_ssize_t max_idx_int
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] bedcmm_result = np.zeros(len(search_sample))
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] calc_data_posi = np.zeros(window_size)
@@ -665,7 +724,12 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_bayes_negaposi_core_cy(double[:]
                 delta_x = 0.5
 
             ip_x = <double> search_sample[max_idx_int] + delta_x
-            score = peak_value/mean_data
+            norm = _calc_norm(calc_data_posi,search_sample[max_idx_int],score_mode)+_calc_norm(calc_data_nega,search_sample[max_idx_int],score_mode)
+            if norm < EPS:
+                score = np.nan
+            else:
+                score = peak_value/norm
+
             probability = posterior[max_idx_int]
         else:
             ip_x = np.nan
@@ -687,10 +751,11 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_bayes_core_cy(double[:] data,
                                                               str pp_mode,
                                                               DTYPE_d_t alpha,
                                                               DTYPE_d_t sigma,
-                                                              str interpolator_mode):
+                                                              str interpolator_mode,
+                                                              str score_mode):
     cdef list Pitch = []
     cdef int i,j
-    cdef double delta_x,ip_x,peak_value,mean_data,score,probability
+    cdef double delta_x,ip_x,peak_value,mean_data,score,probability,norm
     cdef Py_ssize_t max_idx_int
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] bedcmm_result = np.zeros(len(search_sample))
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] bedcmm_result_posi = np.zeros(len(search_sample))
@@ -755,7 +820,11 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_bayes_core_cy(double[:] data,
                 delta_x = 0.5
 
             ip_x = <double> search_sample[max_idx_int] + delta_x
-            score = peak_value/mean_data
+            norm = _calc_norm(calc_data,search_sample[max_idx_int],score_mode)
+            if norm < EPS:
+                score = np.nan
+            else:
+                score = peak_value/norm
             probability = posterior[max_idx_int]
         else:
             ip_x = np.nan
@@ -903,14 +972,15 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_viterbi_negaposi_core_cy(double[
                                                                          str pp_mode,
                                                                          DTYPE_d_t beta,
                                                                          DTYPE_d_t sigma,
-                                                                         str interpolator_mode):
+                                                                         str interpolator_mode,
+                                                                         str score_mode):
     cdef list Pitch = []
     cdef list likelihood_list = []
     cdef list likelihood_list_log = []
     cdef list bedcmm_result_list = []
     cdef list mean_data_list = []
     cdef int i,frame_num
-    cdef double delta_x,ip_x,peak_value,mean_data,score,probability
+    cdef double delta_x,ip_x,peak_value,mean_data,score,probability,norm
     cdef Py_ssize_t max_idx_int
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] bedcmm_result = np.zeros(len(search_sample))
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] calc_data_posi = np.zeros(window_size)
@@ -984,7 +1054,13 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_viterbi_negaposi_core_cy(double[
                 delta_x = 0.5
 
             ip_x = <double> search_sample[max_idx_int] + delta_x
-            score = peak_value/mean_data_list[frame_num]
+            calc_data_posi = np.asarray(data_posi[frame_num*hop_size:frame_num*hop_size+window_size])
+            calc_data_nega = np.asarray(data_nega[frame_num*hop_size:frame_num*hop_size+window_size])
+            norm = _calc_norm(calc_data_posi,search_sample[max_idx_int],score_mode)+_calc_norm(calc_data_nega,search_sample[max_idx_int],score_mode)
+            if norm < EPS:
+                score = np.nan
+            else:
+                score = peak_value/norm
             probability = likelihood_list[frame_num][max_idx_int]
         else:
             ip_x = np.nan
@@ -1007,14 +1083,14 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_viterbi_core_cy(double[:] data,
                                                                 str pp_mode,
                                                                 DTYPE_d_t beta,
                                                                 DTYPE_d_t sigma,
-                                                                str interpolator_mode):
+                                                                str interpolator_mode,
+                                                                str score_mode):
     cdef list Pitch = []
     cdef list likelihood_list = []
     cdef list likelihood_list_log = []
     cdef list bedcmm_result_list = []
-    cdef list mean_data_list = []
     cdef int i,frame_num
-    cdef double delta_x,ip_x,peak_value,mean_data,score,probability
+    cdef double delta_x,ip_x,peak_value,mean_data,score,probability,norm
     cdef Py_ssize_t max_idx_int
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] bedcmm_result = np.zeros(len(search_sample))
     cdef cnp.ndarray[DTYPE_d_t, ndim=1] calc_data = np.zeros(window_size)
@@ -1033,7 +1109,6 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_viterbi_core_cy(double[:] data,
     for i in range(window_size, len(data),hop_size):
         calc_data = np.asarray(data[i-window_size:i])
         mean_data = _mean(calc_data)
-        mean_data_list.append(mean_data)
 
         bedcmm_result = _periodicity_1d_core_cy(calc_data,search_sample)
         bedcmm_result_list.append(bedcmm_result)
@@ -1083,7 +1158,12 @@ cpdef cnp.ndarray[DTYPE_d_t, ndim=2] calc_Pitch_viterbi_core_cy(double[:] data,
                 delta_x = 0.5
 
             ip_x = <double> search_sample[max_idx_int] + delta_x
-            score = peak_value/mean_data_list[frame_num]
+            calc_data = np.asarray(data[frame_num*hop_size:frame_num*hop_size+window_size])
+            norm = _calc_norm(calc_data,search_sample[max_idx_int],score_mode)
+            if norm < EPS:
+                score = np.nan
+            else:
+                score = peak_value/norm
             probability = likelihood_list[frame_num][max_idx_int]
         else:
             ip_x = np.nan

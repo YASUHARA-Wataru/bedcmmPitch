@@ -130,6 +130,8 @@ Cython is only required when building from source.
 - `alpha(0.7)`        : float(bayesain tracking parameter)
 - `sigma(0.1)`        : float(pitch conversion parameter)
 - `interpolator_mode('parabolic')`: str(peak index interpolator mode('parabolic','centroid','gaussian', 'no'))
+- `score_mode(lag0)`  : str(score normalizetion mode ('lagwise','lagwise_left','lagwise_right','lag0'))
+
 **Output:**
 - Pitch data:1D array data(pitch data)
 - score data:1D array data(bedcmm score)
@@ -167,8 +169,8 @@ Cython is only required when building from source.
 - `pp_threshold (0)` : float (used in `'threshold_diff'` mode)
 
 **Output:**
-- bedcmm data: 2D array (time, bedcmm)
-- mean data: 1D array (time)
+- bedcmm data: 2D array (time, period)
+- norm data: 1D array (time, period)
 
 ---
 
@@ -182,18 +184,18 @@ preprocessing mode 'positive+negative'(default)(Accurate:Robust to noise and out
 ```
 === Benchmark Result ===
  audio_sec  proc_sec  real_time_factor
-        10    4.6033            0.4603
-        20    9.8146            0.4907
-        30   20.4447            0.6815
+        10    4.5790            0.4579
+        20    9.4956            0.4748
+        30   17.9424            0.5981
 ```
 
 preprocessing mode 'positive' (Fast:Reduced computation, slightly less robust)
 ```
 === Benchmark Result ===
  audio_sec  proc_sec  real_time_factor
-        10    2.0410            0.2041
-        20    4.1605            0.2080
-        30    9.8649            0.3288
+        10    2.1538            0.2154
+        20    4.4243            0.2212
+        30    7.9913            0.2664
 ```
 
 ## Notes
@@ -218,6 +220,30 @@ You may observe differences depending on parameter settings, so feel free to exp
   For faster computation, you can use `'positive'` or `'negative'`.
 
 - When using `pp_mode = 'threshold_diff'`, all values must be non-negative; otherwise, the scoring mechanism may not function correctly.
+
+### Score normalization
+
+The `score_mode`, `normalize_method` parameter specifies how the pitch
+detection score is normalized.
+
+| Mode | Normalization factor |
+| --- | --- |
+| `lag0` | Mean magnitude of the entire analysis frame. |
+| `lagwise` | Mean magnitude of both overlapping segments at the detected lag. |
+| `lagwise_left` | Mean magnitude of the left overlapping segment. |
+| `lagwise_right` | Mean magnitude of the right overlapping segment. |
+
+**Notes:**
+
+- Peak selection is performed using the unnormalized
+  periodicity profile.
+- For `lagwise`, `lagwise_left`, and `lagwise_right`,
+  the normalized periodicity values are theoretically
+  bounded between 0 and 1 before peak interpolation.
+- The returned score may exceed 1.0 in any mode due
+  to peak interpolation. In `lag0` mode, it may exceed
+  1.0 even without interpolation.
+- The score is not a probability.
 
 ---
 

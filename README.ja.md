@@ -101,6 +101,7 @@ https://github.com/YASUHARA-Wataru/bedcmm
         - pitch_detect_mode('peak'): str(bedcmm result peak detect mode(using in 'score','static','maximum','peak'))
         - pitch_detect_thre(0.85): float(bedcmm result peak detect threshold(using in 'score','static','peak'))
         - interpolator_mode('parabolic'): str(peak index interpolator mode('parabolic','centroid','gaussian', 'no'))
+        - score_mode('lag0'): str(score normalizetion mode ('lagwise','lagwise_left','lagwise_right','lag0'))
     - output
         - Pitch data:1D array data(pitch data)
         - score data:1D array data(bedcmm score)
@@ -152,8 +153,8 @@ https://github.com/YASUHARA-Wataru/bedcmm
         - pp_mode('positive'): str(perprocessing mode('positive','negative','positive+negative','threshold_diff'))
         - pp_threshold(0)   : float(perprocessing threshold(using in 'threshold_diff mode'))
     - output
-        - bedcmm data:2D array data(time,bedcmm)
-        - mean data:1D array data(time)
+        - bedcmm data:2D array data(time,period)
+        - norm data:1D array data(time,period)
 
 ## 計算速度
 計算時間の検証スクリプトは、```speed_test.py```です。
@@ -165,18 +166,18 @@ preprocessing mode 'positive+negative'(default)(Accurate:Robust to noise and out
 ```
 === Benchmark Result ===
  audio_sec  proc_sec  real_time_factor
-        10    4.6033            0.4603
-        20    9.8146            0.4907
-        30   20.4447            0.6815
+        10    4.5790            0.4579
+        20    9.4956            0.4748
+        30   17.9424            0.5981
 ```
 
 preprocessing mode 'positive' (Fast:Reduced computation, slightly less robust)
 ```
 === Benchmark Result ===
  audio_sec  proc_sec  real_time_factor
-        10    2.0410            0.2041
-        20    4.1605            0.2080
-        30    9.8649            0.3288
+        10    2.1538            0.2154
+        20    4.4243            0.2212
+        30    7.9913            0.2664
 ```
 
 ## 注意点
@@ -189,6 +190,28 @@ pitch_detect_modeがmaxの時は、pitch_rangeを絞らないとうまく機能�
 計算を早くしたい場合は、'positive'、'negative'といったモードも使えます。
 また、pp_modeのthreshold_diffは、全て正の値になるように設定しなければ、うまくscoreが機能しません。
 
+### スコアの正規化
+
+`score_mode`、 `normalize_method` パラメータにより、ピッチ検出スコアの
+正規化方式を指定できます。
+
+| モード | 正規化係数 |
+| --- | --- |
+| `lag0` | 解析フレーム全体の振幅の平均値 |
+| `lagwise` | 検出ラグにおける両比較区間の振幅の平均値 |
+| `lagwise_left` | 左側の比較区間の振幅の平均値 |
+| `lagwise_right` | 右側の比較区間の振幅の平均値 |
+
+**注意事項：**
+
+- ピーク選択は正規化前の周期性解析結果に対して行います。
+- `lagwise`、`lagwise_left`、`lagwise_right`では、
+  ピーク補間前の正規化された周期性解析値は
+  理論上0～1の範囲に収まります。
+- ピーク補間により、すべてのモードで出力スコアが
+  1を超える可能性があります。
+  また、`lag0`では補間前でも1を超える場合があります。
+- スコアは確率を表すものではありません。
 
 ## 開発者用の簡易的なインストール方法
 1. フォルダ「bedcmmPitch」を作業フォルダにコピー
