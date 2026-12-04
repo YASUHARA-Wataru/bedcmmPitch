@@ -182,7 +182,7 @@ Cython is only required when building from source.
 
 ## Calculation speed
 The benchmark script is ```speed_test.py```.
-Real-time factor ≈ 1.0 indicates near real-time processing.
+Real-time factor ≈ 0.5 indicates near real-time processing.
 Values may slightly vary depending on the execution environment.
 
 ### Cython
