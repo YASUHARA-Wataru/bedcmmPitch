@@ -29,6 +29,9 @@ pip install bedcmmPitch
 ```bash
 python setup.py build_ext --inplace
 ```
+## testing with streamlit
+
+https://github.com/YASUHARA-Wataru/Periodicity_Analysis_Lab
 
 ## Example
 
